@@ -1,0 +1,18 @@
+schema_version = "1.0.0"
+
+id = "blender_tutor"
+version = "0.1.0"
+name = "Blender Tutor"
+tagline = "Guided click-here overlays that walk you through any tutorial"
+maintainer = "fredthesled"
+type = "add-on"
+website = "https://github.com/fredthesled/blender-tutor"
+
+blender_version_min = "5.0.0"
+
+license = ["SPDX:GPL-2.0-or-later"]
+
+tags = ["User Interface", "3D View"]
+
+[permissions]
+files = "Load tutorial step files (.json) from disk"

@@ -1,0 +1,43 @@
+{
+  "title": "Demo: Smooth Subdivided Cube",
+  "source": "built-in demo",
+  "blender": "5.1",
+  "outro": "🎉 Done! The cube is now a smooth, subdivided blob. That's the whole Blender Tutor loop: read the card, follow the highlight, and the tutor notices when you've done each step.",
+  "steps": [
+    {
+      "text": "Welcome to Blender Tutor! Each step highlights the part of the screen you need, and most steps auto-advance the moment you complete them.\nPress Ctrl+Alt+→ (or use the N-sidebar ▸ Tutor panel) to continue."
+    },
+    {
+      "text": "Click the Cube in the 3D viewport to make it the active object.",
+      "target": {"area": "VIEW_3D", "region": "WINDOW"},
+      "hint": "Left-click selects. The cube gets an orange outline when selected.",
+      "check": "active() is not None and active().name == 'Cube' and active().select_get()"
+    },
+    {
+      "text": "In the icon column on the left edge of the Properties editor, click the blue wrench — that opens Modifier properties.",
+      "target": {"area": "PROPERTIES", "region": "NAVIGATION_BAR"},
+      "anchor": [0.5, 0.58],
+      "hint": "The wrench is roughly two-thirds of the way down the column.",
+      "check": "prop_tab() == 'MODIFIER'",
+      "missing": "Open a Properties editor first — hover an editor corner, drag to split, then set the editor type to Properties."
+    },
+    {
+      "text": "Click 'Add Modifier', then choose Generate ▸ Subdivision Surface.",
+      "target": {"area": "PROPERTIES", "region": "WINDOW"},
+      "anchor": [0.5, 0.94],
+      "check": "has_mod('Cube', 'SUBSURF')"
+    },
+    {
+      "text": "In the new Subdivision modifier, set 'Levels Viewport' to 2.",
+      "target": {"area": "PROPERTIES", "region": "WINDOW"},
+      "anchor": [0.6, 0.8],
+      "hint": "Click the number field and type 2, or drag it.",
+      "check": "has_mod('Cube', 'SUBSURF') and modifier('Cube', 'SUBSURF').levels >= 2"
+    },
+    {
+      "text": "Right-click anywhere in the 3D viewport and choose 'Shade Smooth'.",
+      "target": {"area": "VIEW_3D", "region": "WINDOW"},
+      "check": "obj('Cube') is not None and all(p.use_smooth for p in obj('Cube').data.polygons)"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+# build artifacts (rebuild with: blender --command extension build …)
+addon/*.zip
+
+# local tooling binaries (yt-dlp.exe etc.)
+tools/
+
+# verification screenshots
+shots/
+
+__pycache__/
+*.pyc
+*.blend1
