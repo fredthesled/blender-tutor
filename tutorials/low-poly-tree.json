@@ -3,49 +3,55 @@
   "source": "https://www.youtube.com/watch?v=wB0VgyN8tOw",
   "author": "Grant Abbitt — 'low poly tree | Blender | quick' (2017), adapted for Blender 5.x by Blender Tutor",
   "blender": "5.1",
+  "video": "https://www.youtube.com/watch?v=wB0VgyN8tOw",
   "outro": "🎉 That's Grant Abbitt's five-minute low-poly tree! Skeleton → Skin → Subsurf → apply → Decimate is a workhorse combo for props of all kinds.\nCompiled from the video's transcript; the original used Blender 2.7 keys (Alt+M merge, Z wireframe, W subdivide) — everything here was translated to modern Blender.",
   "steps": [
     {
-      "text": "We're building Grant Abbitt's classic low-poly tree: draw a branch skeleton out of vertices, wrap it in the Skin modifier, smooth it, then Decimate for the faceted low-poly look, and finish with sculpted icosphere foliage.",
-      "hint": "Compiled from his 4½-minute video (2017) with keys translated from Blender 2.7 to 5.x. Press Ctrl+Alt+→ to start."
+      "text": "We're building Grant Abbitt's classic low-poly tree: draw a branch skeleton out of vertices, wrap it in the Skin modifier, smooth it, then Decimate for the faceted low-poly look, and finish with sculpted icosphere foliage.\nThis walkthrough was compiled from 'low poly tree | Blender | quick' by Grant Abbitt (YouTube, 2017) — full credit for the technique goes to him. The Source button at the top of the Tutor panel opens the original, and ▶ Stream Video plays it beside you while you work (internet required).",
+      "hint": "His 4½ minutes became these guided steps, with every key translated from Blender 2.7 to 5.x. Press Ctrl+Alt+→ to start."
     },
     {
       "text": "Start clean: File ▸ New ▸ General.",
       "check": "obj('Cube') is not None and len(obj('Cube').modifiers) == 0 and len(D.objects) == 3"
     },
     {
-      "text": "Press Tab to enter Edit Mode on the default cube.",
+      "text": "Press Tab to enter Edit Mode on the default cube. Tab toggles between Object Mode (whole objects) and Edit Mode (the vertices inside one object).",
       "target": {"area": "VIEW_3D", "region": "WINDOW"},
       "check": "mode() == 'EDIT_MESH'"
     },
     {
-      "text": "Collapse the cube to a single point: press A to select all vertices, then M and choose 'At Center'.",
+      "text": "Collapse the cube to a single point: press A to select all vertices, then M — the Merge menu — and choose 'At Center'.",
       "target": {"area": "VIEW_3D", "region": "WINDOW"},
       "hint": "In the 2.7 video this was Alt+M — the Merge menu moved to plain M in modern Blender.",
       "check": "vcount('Cube') == 1"
     },
     {
-      "text": "Draw the tree skeleton: press E to extrude, move the mouse, click to place. Extrude upward for the trunk, then keep extruding shorter runs outward for branches. Orbit with the middle mouse button between extrudes so the branches spread in all directions — that's what makes the shape interesting.",
+      "text": "Draw the tree skeleton. Press E to extrude — it grows a NEW vertex connected to the selected one, following your mouse; click to plant it. Extrude upward a few times for the trunk, then keep extruding shorter runs outward for branches. Orbit with the middle mouse button between extrudes so branches spread in all directions.",
       "target": {"area": "VIEW_3D", "region": "WINDOW"},
-      "hint": "Aim for a trunk plus a handful of branches — 8 or more points total. Select a branch-base vertex first to extrude a new branch from it.",
+      "hint": "Aim for a trunk plus a handful of branches — 8+ points total. Click a branch-base vertex first to start a new branch from it.",
       "check": "vcount('Cube') >= 8 and vzmax('Cube') > 1.2"
     },
     {
-      "text": "Optional shortcut from the video: select a branch's vertices, Shift+D to duplicate, then R, Z to spin the copy around the trunk. Weld its base to the trunk by selecting both meeting vertices and pressing M ▸ 'At Center'.",
+      "text": "Optional shortcut from the video: select a branch's vertices, press Shift+D — duplicate, the copy follows your mouse until you click — then R (rotate) followed by Z to spin the copy around the trunk's vertical axis. Weld its base back on by selecting both meeting vertices and pressing M ▸ 'At Center'.",
       "target": {"area": "VIEW_3D", "region": "WINDOW"},
       "hint": "Happy with your skeleton? Press Ctrl+Alt+→ to continue."
     },
     {
-      "text": "Give the skeleton a body: in the Properties editor open the wrench tab, click 'Add Modifier' ▸ Generate ▸ Skin.",
+      "text": "Open the Modifier tab — the blue wrench the ring is pointing at, in the Properties editor's icon column.",
+      "target": {"tab": "MODIFIER"},
+      "check": "prop_tab() == 'MODIFIER'",
+      "missing": "Open a Properties editor first — change one of your editors to Properties."
+    },
+    {
+      "text": "Give the skeleton a body: click 'Add Modifier' ▸ Generate ▸ Skin. Every vertex becomes a chunk of geometry, every edge a limb.",
       "target": {"area": "PROPERTIES", "region": "WINDOW"},
       "anchor": [0.5, 0.94],
-      "missing": "Open a Properties editor first — change one of your editors to Properties.",
       "check": "has_mod('Cube', 'SKIN')"
     },
     {
-      "text": "The tree is chunky — thin it: back in the viewport (still Edit Mode), press A to select every vertex, then press Ctrl+A and move the mouse LEFT to shrink the skin thickness. Click to confirm.",
+      "text": "The tree is chunky — thin it: back in the viewport (still Edit Mode), press A to select every vertex, then press Ctrl+A — with a Skin modifier this is 'Skin Resize' — and move the mouse LEFT to shrink the thickness. Click to confirm.",
       "target": {"area": "VIEW_3D", "region": "WINDOW"},
-      "hint": "Ctrl+A here is 'Skin Resize'. For individual joints, press C for circle select (Esc exits), select a few points, Ctrl+A again — thin branch tips look great.",
+      "hint": "For individual joints: press C for circle select (Esc exits it), grab a few points, Ctrl+A again — thin branch tips look great.",
       "check": "mode() == 'EDIT_MESH' and skinmin('Cube') < 0.16"
     },
     {
@@ -55,7 +61,7 @@
       "check": "has_mod('Cube', 'SUBSURF')"
     },
     {
-      "text": "Inspect for pinched, distorted joints (Grant warns about these). Fix by selecting the offending vertices and resizing with Ctrl+A, or add an in-between point: select the two neighbouring vertices, right-click ▸ Subdivide, and move the new midpoint with G.",
+      "text": "Inspect for pinched, distorted joints (Grant warns about these). Fix by selecting the offending vertices and resizing with Ctrl+A, or add an in-between point: select the two neighbouring vertices, right-click ▸ Subdivide, and move the new midpoint with G (grab — moves the selection with your mouse).",
       "target": {"area": "VIEW_3D", "region": "WINDOW"},
       "hint": "The video's 'W ▸ Subdivide' is the right-click context menu today. Press Ctrl+Alt+→ when the trunk flows cleanly."
     },
@@ -78,26 +84,31 @@
       "check": "any(o.name.startswith('Icosphere') for o in D.objects)"
     },
     {
-      "text": "With the icosphere selected, switch to Sculpt Mode using the mode dropdown at the top-left of the viewport (or Ctrl+Tab pie menu).",
+      "text": "With the icosphere selected, switch to Sculpt Mode using the mode dropdown at the top-left of the viewport (or the Ctrl+Tab pie menu).",
       "target": {"area": "VIEW_3D", "region": "HEADER"},
       "anchor": [0.04, 0.5],
       "check": "mode() == 'SCULPT'"
     },
     {
-      "text": "Grab the Grab tool from the left toolbar and pull the sphere into a lumpy, natural canopy blob. When you're happy, switch back to Object Mode.",
+      "text": "Take the Grab tool from the left toolbar and pull the sphere into a lumpy, natural canopy blob — click-drag pushes the surface around. When you're happy, switch back to Object Mode.",
       "target": {"area": "VIEW_3D", "region": "TOOLS"},
       "check": "mode() == 'OBJECT'"
     },
     {
-      "text": "Be lazy (Grant's words): with the canopy selected in Object Mode, Shift+D to duplicate it a couple of times, then G / R / S the copies over different branches.",
+      "text": "Be lazy (Grant's words): with the canopy selected in Object Mode, Shift+D to duplicate it a couple of times, then G (move) / R (rotate) / S (scale) the copies over different branches.",
       "target": {"area": "VIEW_3D", "region": "WINDOW"},
       "hint": "A Decimate modifier on the canopy gives it the same faceted randomness as the trunk.",
       "check": "sum(1 for o in D.objects if o.name.startswith('Icosphere')) >= 2"
     },
     {
-      "text": "Color the trunk: select the tree, open Material properties (sphere icon at the bottom of the Properties icon column), click New, and set Base Color to a bark brown.",
-      "target": {"area": "PROPERTIES", "region": "NAVIGATION_BAR"},
-      "anchor": [0.5, 0.08],
+      "text": "So the colors you're about to add actually show: click the third of the four shading spheres at the far right of the viewport header — Material Preview (or press Z and pick it). Solid mode ignores material colors.",
+      "target": {"area": "VIEW_3D", "region": "HEADER"},
+      "anchor": [0.975, 0.5],
+      "check": "shading() in ('MATERIAL', 'RENDERED')"
+    },
+    {
+      "text": "Color the trunk: select the tree, open Material properties — the sphere icon the ring is pointing at — click New, and set Base Color to a bark brown. The trunk should visibly change.",
+      "target": {"tab": "MATERIAL"},
       "check": "obj('Cube') is not None and len(obj('Cube').data.materials) >= 1"
     },
     {

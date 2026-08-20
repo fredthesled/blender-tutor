@@ -31,12 +31,16 @@ Blender 5.0+ · `Edit ▸ Preferences ▸ Get Extensions ▸ ⌄ (top-right) ▸
 ## Use
 
 1. In the 3D viewport press **N** → **Tutor** tab → **Load Tutorial…** → pick a `.json`.
-2. Follow the highlight. Steps with a detector auto-advance; free-form steps say
-   *"press Ctrl+Alt+→ to continue"*.
+2. The **Tutor sidebar panel is the guide**: step count, instruction text,
+   hints, whether the step auto-advances or waits for you, and the hotkeys.
+   Follow the highlight in the UI — steps with a detector advance the moment
+   you complete them.
 3. **Ctrl+Alt+→ / Ctrl+Alt+←** — next (or skip) / back, from any editor.
-   The sidebar panel has the same controls plus Restart, and a
-   **Dim other panels** toggle if you want the mask off.
 4. Progress also mirrors into the status bar at the bottom of the window.
+5. Prefer floating instructions? **Pop Out Card** opens the instruction card
+   in its own OS window — drag it to a second monitor. There's also an
+   *Overlay card in viewport* toggle (off by default) for the classic
+   in-viewport card, and *Dim other panels* to switch the mask off.
 
 The overlay is **screen-dimension-agnostic**: targets are semantic
 ("the Properties editor's icon column"), resolved live every frame from your
@@ -53,6 +57,7 @@ at nothing.
   "source": "https://…",                 // where it was compiled from
   "author": "…",                          // credit the original author!
   "blender": "5.1",                       // version it was authored against
+  "video": "https://youtube.com/watch?v=…",   // optional; see below
   "outro": "shown on the finish card",
   "steps": [
     {
@@ -71,15 +76,29 @@ at nothing.
 If the file's `blender` major version doesn't match the running Blender, the
 panel shows a soft warning — the tutorial still runs.
 
+**Credit & the Source/Video buttons.** Compiled tutorials must credit the
+original: name the work, author, year, and platform in `author` AND in the
+first step's text. When `source` is a URL the Tutor panel shows a **Source**
+button that opens the original in the browser. The optional `video` field adds
+a play button: a **URL streams** in a minimal browser player (YouTube URLs get
+a chromeless autoplay embed; internet required, nothing is downloaded), while
+a **local file path** (relative to the .json) plays *inside Blender* in a
+floating Video Sequencer preview window — useful for offline or self-recorded
+material. Never download or redistribute someone else's video with a tutorial.
+
 ### Targets (semantic, never pixels)
 
 - `area`: `VIEW_3D`, `PROPERTIES`, `OUTLINER`, `NODE_EDITOR`, `IMAGE_EDITOR`,
   `DOPESHEET_EDITOR`, … (largest matching area wins)
 - `region` (within the area): `WINDOW`, `HEADER`, `TOOL_HEADER`, `TOOLS` (left
   toolbar), `UI` (N-sidebar), `NAVIGATION_BAR` (Properties icon column)
+- `{"tab": "MODIFIER"}` — **exact Properties tab icon** (`MODIFIER`,
+  `MATERIAL`, `WORLD`, `DATA`, …). The engine computes the icon's true
+  position from Blender's live tab list, so the ring lands ON the icon at any
+  window size or UI scale. Always prefer this over nav-bar fractions.
 - `anchor`: where the pulsing ring sits inside the target, `[0..1, 0..1]`
   from bottom-left. Keep it approximate and put precision in the text.
-- No `target` → an info step: card only, no dimming.
+- No `target` → an info step: no dimming.
 
 ### Check expressions
 
@@ -98,6 +117,7 @@ Edit-Mode safe — mesh helpers read the bmesh while you edit):
 | `matfaces(name, slot_index)` | faces assigned to a material slot |
 | `view_persp()` | `'CAMERA'` when looking through the camera (Numpad 0) |
 | `skinmin(name)` | smallest Skin-modifier vertex radius (detects skin-thinning) |
+| `shading()` | viewport shading type: `'SOLID'`, `'MATERIAL'`, `'RENDERED'`, … |
 
 A failing/erroring check just doesn't advance (enable the `tutor_debug` scene
 property to see the error in the panel). Steps that are artistic judgment calls
@@ -114,6 +134,15 @@ property to see the error in the panel). Steps that are artistic judgment calls
    (e.g. 2.7's right-click-select / `W` specials menu / `Ctrl+Tab` face mode →
    left-click select / right-click context menu / `3` face mode, X-Ray `Alt+Z`).
 5. Give steps whose target editor might be closed a `missing` string.
+6. **Teach every hotkey the first time it appears.** "Press G then Z" teaches
+   nothing — "press G (grab — moves the selection with your mouse) then Z
+   (locks the move to the vertical axis)" teaches the vocabulary. Later steps
+   can use the bare key.
+7. **Every action's result must be visible when performed.** If a step's
+   effect only shows under certain conditions (material colors need Material
+   Preview shading, modifier results need the viewport toggle on), add the
+   enabling step FIRST — never let the learner do something correctly and
+   see nothing change.
 
 ## Compiling a tutorial with Claude
 

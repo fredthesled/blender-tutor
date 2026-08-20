@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "blender_tutor"
-version = "0.1.1"
+version = "0.2.0"
 name = "Blender Tutor"
 tagline = "Guided click-here overlays that walk you through any tutorial"
 maintainer = "fredthesled"

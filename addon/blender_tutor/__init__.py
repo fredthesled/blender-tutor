@@ -22,9 +22,10 @@ import math
 import time
 import textwrap
 from gpu_extras.batch import batch_for_shader
+from bpy.app.handlers import persistent
 from bpy_extras.io_utils import ImportHelper
 
-VERSION = "0.1.1"
+VERSION = "0.2.0"
 
 # ---------------------------------------------------------------------------
 # State
@@ -40,7 +41,11 @@ _S = {
     "flash_until": 0.0,   # success flash deadline
     "flash_text": "",
     "err": "",            # last check-eval error (debug)
+    "popout": None,       # window pointer of the popped-out card window
+    "video_win": None,    # window pointer of the video player window
 }
+
+_VIDEO_SCENE = "Tutor Video Player"
 
 _SPACE_NAMES = (
     "SpaceView3D", "SpaceProperties", "SpaceOutliner", "SpaceImageEditor",
@@ -76,15 +81,13 @@ def _scale():
 # ---------------------------------------------------------------------------
 
 def _screen():
-    # In app-timer context there is no context.screen — fall back to the
-    # first window's screen so checks keep working between redraws.
-    scr = getattr(bpy.context, "screen", None)
-    if scr:
-        return scr
+    # Always the MAIN window's screen: timers have no context.screen, and in
+    # secondary windows (card popout, preferences) target resolution must
+    # still refer to the main layout.
     wm = bpy.context.window_manager
     if wm and wm.windows:
         return wm.windows[0].screen
-    return None
+    return getattr(bpy.context, "screen", None)
 
 
 def _areas_of(atype):
@@ -222,6 +225,65 @@ def h_view_persp():
     return r3d.view_perspective if r3d else ''
 
 
+def h_shading():
+    sp = h_space('VIEW_3D')
+    sh = getattr(sp, "shading", None)
+    return sh.type if sh else ''
+
+
+# --- Properties nav-bar tab geometry --------------------------------------
+# Icon column layout measured empirically (Blender 5.1, values per 1.0
+# ui_scale): first icon center sits _TAB_TOP_PAD below the region top, icons
+# repeat every _TAB_PITCH, and an extra _TAB_GAP separator follows the tabs
+# named in _TAB_GAP_AFTER.
+_TAB_ORDER = ('TOOL', 'RENDER', 'OUTPUT', 'VIEW_LAYER', 'SCENE', 'WORLD',
+              'COLLECTION', 'OBJECT', 'MODIFIER', 'PARTICLES', 'PHYSICS',
+              'CONSTRAINT', 'BONE', 'BONE_CONSTRAINT', 'DATA', 'MATERIAL',
+              'TEXTURE')
+_TAB_GAP_AFTER = ('TOOL', 'WORLD', 'OBJECT')
+_TAB_TOP_PAD = 21.0
+_TAB_PITCH = 26.8
+_TAB_GAP = 7.2
+
+
+def _prop_tab_rect(tab):
+    """(rect, center) in window coords for a Properties tab icon, or
+    (None, None) when it can't be computed (no Properties area / tab not
+    available for the current context)."""
+    a = h_area('PROPERTIES')
+    if not a:
+        return None, None
+    nav = next((r for r in a.regions
+                if r.type == 'NAVIGATION_BAR' and r.width > 1), None)
+    if nav is None:
+        return None, None
+    vis = None
+    try:
+        sp = a.spaces.active
+        items = [e.identifier for e in sp.bl_rna.properties['context'].enum_items]
+        if items and tab in items:
+            iset = set(items)
+            vis = [t for t in _TAB_ORDER if t in iset]
+            if tab not in vis:
+                vis = items
+    except Exception:
+        pass
+    if vis is None:
+        # static fallback: the tab set of a plain mesh object
+        vis = [t for t in _TAB_ORDER
+               if t not in ('COLLECTION', 'BONE', 'BONE_CONSTRAINT')]
+    if tab not in vis:
+        return None, None
+    i = vis.index(tab)
+    gaps = sum(1 for t in vis[:i] if t in _TAB_GAP_AFTER)
+    s = _scale()
+    top = nav.y + nav.height
+    cy = top - (_TAB_TOP_PAD + i * _TAB_PITCH + gaps * _TAB_GAP) * s
+    cx = nav.x + nav.width / 2
+    half = _TAB_PITCH * s * 0.5
+    return [nav.x, cy - half, nav.x + nav.width, cy + half], (cx, cy)
+
+
 def h_skinmin(oname):
     """Smallest Skin-modifier vertex radius (999.0 if no skin data)."""
     o = bpy.data.objects.get(oname)
@@ -260,7 +322,7 @@ def _eval_ns():
         "region_open": h_region_open, "vcount": h_vcount,
         "selcount": h_selcount, "vspan": h_vspan, "vzmax": h_vzmax,
         "matfaces": h_matfaces, "view_persp": h_view_persp,
-        "skinmin": h_skinmin,
+        "skinmin": h_skinmin, "shading": h_shading,
     }
 
 
@@ -324,6 +386,12 @@ def _resolve_target(step):
     tgt = step.get("target") if step else None
     if not tgt:
         return None, None, True
+    if tgt.get("tab"):
+        rect, anchor = _prop_tab_rect(tgt["tab"])
+        if rect is not None:
+            return rect, anchor, True
+        # tab math unavailable — degrade to the whole icon column
+        tgt = {"area": "PROPERTIES", "region": "NAVIGATION_BAR"}
     ars = _areas_of(tgt.get("area", ""))
     if not ars:
         return None, None, False
@@ -442,9 +510,34 @@ def _draw_cb():
         region = bpy.context.region
         if region is None:
             return
+        # Self-heal: if anything killed the check timer (File > New used to!),
+        # bring it back — draw callbacks always keep running.
+        if not bpy.app.timers.is_registered(_tick):
+            bpy.app.timers.register(_tick, first_interval=0.3)
+
+        win = bpy.context.window
+        wm = bpy.context.window_manager
+        if not (wm and wm.windows and win):
+            return
+        wptr = win.as_pointer()
+
         step = _cur_step()
         finished = _finished()
         rect, anchor, found = (None, None, True) if finished else _resolve_target(step)
+
+        pop = _S.get("popout")
+        if pop and wptr == pop:
+            # The popped-out card window: card only, fitted to the window.
+            s = _scale()
+            sh = gpu.shader.from_builtin('UNIFORM_COLOR')
+            gpu.state.blend_set('ALPHA')
+            if region.type == 'WINDOW':
+                _draw_card(sh, region, step, finished, found, s, time.time(),
+                           pop_fit=True)
+            gpu.state.blend_set('NONE')
+            return
+        if wptr != wm.windows[0].as_pointer():
+            return  # other secondary windows (preferences, render): nothing
 
         s = _scale()
         sh = gpu.shader.from_builtin('UNIFORM_COLOR')
@@ -491,8 +584,10 @@ def _draw_cb():
                         _quad(sh, ax - 2 * s, ay - 2 * s, ax + 2 * s, ay + 2 * s,
                               (_ACCENT[0], _ACCENT[1], _ACCENT[2], 0.95))
 
-        # --- instruction card (one region only) -----------------------------
-        if region.as_pointer() == _card_region_ptr():
+        # --- instruction card (optional; one region only) -------------------
+        card_on = (getattr(bpy.context.scene, "tutor_card", True)
+                   and not _S.get("popout"))
+        if card_on and region.as_pointer() == _card_region_ptr():
             _draw_card(sh, region, step, finished, found, s, t)
 
         gpu.state.blend_set('NONE')
@@ -506,7 +601,7 @@ def _draw_cb():
             pass
 
 
-def _draw_card(sh, region, step, finished, found, s, now):
+def _draw_card(sh, region, step, finished, found, s, now, pop_fit=False):
     tut = _S["tut"]
     n = len(_steps())
     idx = _S["idx"]
@@ -516,7 +611,10 @@ def _draw_card(sh, region, step, finished, found, s, now):
     size_meta = 11.5 * s
     pad = 14 * s
 
-    cw = min(640 * s, region.width - 60 * s)
+    if pop_fit:
+        cw = max(200, region.width - 24 * s)
+    else:
+        cw = min(640 * s, region.width - 60 * s)
     if cw < 200:
         return
     inner = cw - 2 * pad
@@ -553,17 +651,21 @@ def _draw_card(sh, region, step, finished, found, s, now):
           + lh_meta + pad + 4 * s)
 
     cx0 = (region.width - cw) / 2
-    cy1 = region.height - 18 * s
-    cy0 = cy1 - ch
-    # if the anchor sits under the card, move card to the bottom of the region
-    if not finished and found:
-        r2, a2, _ = _resolve_target(step)
-        if a2:
-            axl, ayl = a2[0] - region.x, a2[1] - region.y
-            if (cx0 - 30 * s < axl < cx0 + cw + 30 * s
-                    and cy0 - 30 * s < ayl < cy1 + 30 * s):
-                cy0 = 56 * s
-                cy1 = cy0 + ch
+    if pop_fit:
+        cy1 = min(region.height - 14 * s, region.height / 2 + ch / 2)
+        cy0 = max(8 * s, cy1 - ch)
+    else:
+        cy1 = region.height - 18 * s
+        cy0 = cy1 - ch
+        # if the anchor sits under the card, move it to the region's bottom
+        if not finished and found:
+            r2, a2, _ = _resolve_target(step)
+            if a2:
+                axl, ayl = a2[0] - region.x, a2[1] - region.y
+                if (cx0 - 30 * s < axl < cx0 + cw + 30 * s
+                        and cy0 - 30 * s < ayl < cy1 + 30 * s):
+                    cy0 = 56 * s
+                    cy1 = cy0 + ch
 
     # backdrop + border + progress
     _quad(sh, cx0, cy0, cx0 + cw, cy1, _CARD_BG)
@@ -681,10 +783,25 @@ def go_back():
     _redraw_all()
 
 
+@persistent
+def _on_load_post(_dummy):
+    # File > New / Open must not kill a running tutorial: re-arm the check
+    # timer and refresh the status bar.
+    if _S["active"]:
+        if not bpy.app.timers.is_registered(_tick):
+            bpy.app.timers.register(_tick, first_interval=0.5)
+        _set_status()
+
+
 def _tick():
     if not _S["active"]:
         _S["timer_on"] = False
         return None
+    wm = bpy.context.window_manager
+    for key in ("popout", "video_win"):
+        ptr = _S.get(key)
+        if ptr and (not wm or all(w.as_pointer() != ptr for w in wm.windows)):
+            _S[key] = None  # user closed that window
     step = _cur_step()
     if step and step.get("check"):
         if _run_check(step["check"]):
@@ -693,15 +810,37 @@ def _tick():
     return 0.2
 
 
+def _ensure_sidebar():
+    # The N-sidebar hosts the Tutor panel — open it so guidance is visible
+    # even with the overlay card turned off.
+    try:
+        scr = _screen()
+        wm = bpy.context.window_manager
+        for a in scr.areas:
+            if a.type == 'VIEW_3D':
+                ui = next((r for r in a.regions if r.type == 'UI'), None)
+                if ui is not None and ui.width <= 1:
+                    winr = next((r for r in a.regions if r.type == 'WINDOW'),
+                                None)
+                    with bpy.context.temp_override(window=wm.windows[0],
+                                                   screen=scr, area=a,
+                                                   region=winr):
+                        bpy.ops.screen.region_toggle(region_type='UI')
+                break
+    except Exception:
+        pass
+
+
 def start():
     if _S["tut"] is None:
         raise RuntimeError("no tutorial loaded")
     if not _S["active"]:
         _install_handlers()
         _S["active"] = True
-    if not _S["timer_on"]:
+    if not bpy.app.timers.is_registered(_tick):
         bpy.app.timers.register(_tick, first_interval=0.2)
-        _S["timer_on"] = True
+    _S["timer_on"] = True
+    _ensure_sidebar()
     _set_status()
     _redraw_all()
 
@@ -861,6 +1000,204 @@ class TUTOR_OT_reload(bpy.types.Operator):
 # Panel
 # ---------------------------------------------------------------------------
 
+def _video_is_url(tut=None):
+    tut = tut or _S["tut"]
+    return bool(tut) and str(tut.get("video", "")).startswith("http")
+
+
+def _stream_url(u):
+    """Chromeless autoplay embed for YouTube URLs; other URLs unchanged."""
+    import re
+    m = re.search(r"(?:youtube\.com/watch\?v=|youtu\.be/)([\w-]{6,})", u)
+    if m:
+        return f"https://www.youtube.com/embed/{m.group(1)}?autoplay=1"
+    return u
+
+
+def _video_path():
+    """Absolute path of a LOCAL tutorial video file, or ''. Relative paths
+    resolve against the tutorial json's own folder. URLs return ''."""
+    tut = _S["tut"]
+    if not tut or not tut.get("video") or _video_is_url(tut):
+        return ""
+    import os
+    p = str(tut["video"]).replace("/", os.sep)
+    if not os.path.isabs(p):
+        p = os.path.join(os.path.dirname(_S["path"] or ""), p)
+    return p if os.path.isfile(p) else ""
+
+
+def _seq_strips(se):
+    # Blender 5.x renamed sequences -> strips; support both.
+    return getattr(se, "strips", None) if hasattr(se, "strips") else se.sequences
+
+
+class TUTOR_OT_open_source(bpy.types.Operator):
+    """Open the original tutorial (the source this walkthrough was compiled from) in your web browser"""
+    bl_idname = "tutor.open_source"
+    bl_label = "Open Source Tutorial"
+
+    @classmethod
+    def poll(cls, context):
+        t = _S["tut"]
+        return bool(t and str(t.get("source", "")).startswith("http"))
+
+    def execute(self, context):
+        bpy.ops.wm.url_open(url=_S["tut"]["source"])
+        return {'FINISHED'}
+
+
+class TUTOR_OT_play_video(bpy.types.Operator):
+    """Play the original tutorial video: URLs stream in a minimal browser player (internet required); local files play inside Blender"""
+    bl_idname = "tutor.play_video"
+    bl_label = "Play Video"
+
+    @classmethod
+    def poll(cls, context):
+        return _S["tut"] is not None and bool(_S["tut"].get("video")) \
+            and not _S.get("video_win")
+
+    def execute(self, context):
+        if _video_is_url():
+            bpy.ops.wm.url_open(url=_stream_url(_S["tut"]["video"]))
+            return {'FINISHED'}
+        path = _video_path()
+        if not path:
+            src = str(_S["tut"].get("source", ""))
+            if src.startswith("http"):
+                bpy.ops.wm.url_open(url=src)
+                self.report({'WARNING'},
+                            "Video file not found locally — opened the "
+                            "original in your browser instead")
+                return {'FINISHED'}
+            self.report({'ERROR'}, "Video file not found")
+            return {'CANCELLED'}
+        try:
+            # probe size/length via a movieclip, build a dedicated scene
+            mc = bpy.data.movieclips.load(path)
+            size, dur, fps = tuple(mc.size), mc.frame_duration, mc.fps
+            bpy.data.movieclips.remove(mc)
+
+            vs = bpy.data.scenes.get(_VIDEO_SCENE)
+            if vs is None:
+                vs = bpy.data.scenes.new(_VIDEO_SCENE)
+            vs.render.resolution_x = size[0] or 1280
+            vs.render.resolution_y = size[1] or 720
+            vs.render.fps = max(1, round(fps)) if fps else 30
+            vs.frame_start = 1
+            vs.frame_end = max(2, dur)
+            vs.frame_set(1)
+            vs.sync_mode = 'AUDIO_SYNC'
+            if vs.sequence_editor is None:
+                vs.sequence_editor_create()
+            se = vs.sequence_editor
+            col = _seq_strips(se)
+            for st in list(col):
+                col.remove(st)
+            col.new_movie("tutor_video", path, 1, 1)
+            try:
+                col.new_sound("tutor_audio", path, 2, 1)
+            except Exception:
+                pass  # silent videos are fine
+
+            bpy.ops.wm.window_new()
+            win = context.window_manager.windows[-1]
+            win.scene = vs
+            area = win.screen.areas[0]
+            area.type = 'SEQUENCE_EDITOR'
+            sp = area.spaces.active
+            sp.view_type = 'PREVIEW'
+            _S["video_win"] = win.as_pointer()
+
+            region = next((r for r in area.regions if r.type == 'WINDOW'),
+                          None)
+            with bpy.context.temp_override(window=win, screen=win.screen,
+                                           area=area, region=region,
+                                           scene=vs):
+                if not bpy.context.screen.is_animation_playing:
+                    bpy.ops.screen.animation_play()
+            return {'FINISHED'}
+        except Exception as e:
+            self.report({'ERROR'}, f"Could not play video: {e}")
+            return {'CANCELLED'}
+
+
+class TUTOR_OT_close_video(bpy.types.Operator):
+    """Stop the tutorial video and close its window"""
+    bl_idname = "tutor.close_video"
+    bl_label = "Close Video"
+
+    @classmethod
+    def poll(cls, context):
+        return bool(_S.get("video_win"))
+
+    def execute(self, context):
+        ptr = _S.get("video_win")
+        _S["video_win"] = None
+        try:
+            for w in context.window_manager.windows:
+                if w.as_pointer() == ptr:
+                    with bpy.context.temp_override(window=w, screen=w.screen,
+                                                   scene=w.scene):
+                        if w.screen.is_animation_playing:
+                            bpy.ops.screen.animation_cancel(
+                                restore_frame=False)
+                        bpy.ops.wm.window_close()
+                    break
+        except Exception:
+            pass
+        return {'FINISHED'}
+
+
+class TUTOR_OT_popout(bpy.types.Operator):
+    """Open the tutorial card in its own window — drag it anywhere, even to another monitor"""
+    bl_idname = "tutor.popout"
+    bl_label = "Pop Out Card"
+
+    @classmethod
+    def poll(cls, context):
+        return _S["tut"] is not None and not _S.get("popout")
+
+    def execute(self, context):
+        try:
+            bpy.ops.wm.window_new()
+            win = context.window_manager.windows[-1]
+            try:
+                win.screen.areas[0].type = 'INFO'
+            except Exception:
+                pass
+            _S["popout"] = win.as_pointer()
+            _redraw_all()
+            return {'FINISHED'}
+        except Exception as e:
+            self.report({'ERROR'}, f"Could not open window: {e}")
+            return {'CANCELLED'}
+
+
+class TUTOR_OT_close_popout(bpy.types.Operator):
+    """Close the popped-out card window"""
+    bl_idname = "tutor.close_popout"
+    bl_label = "Close Popout"
+
+    @classmethod
+    def poll(cls, context):
+        return bool(_S.get("popout"))
+
+    def execute(self, context):
+        pop = _S.get("popout")
+        _S["popout"] = None
+        try:
+            for w in context.window_manager.windows:
+                if w.as_pointer() == pop:
+                    with bpy.context.temp_override(window=w):
+                        bpy.ops.wm.window_close()
+                    break
+        except Exception:
+            pass
+        _redraw_all()
+        return {'FINISHED'}
+
+
 class TUTOR_PT_panel(bpy.types.Panel):
     bl_label = "Blender Tutor"
     bl_idname = "TUTOR_PT_panel"
@@ -881,6 +1218,25 @@ class TUTOR_PT_panel(bpy.types.Panel):
 
         box = lay.box()
         box.label(text=tut.get("title", "Tutorial"), icon='BOOKMARKS')
+        author = tut.get("author", "")
+        if author:
+            sub = box.column()
+            sub.active = False
+            sub.scale_y = 0.8
+            for ln in textwrap.wrap("by " + author, width=38)[:3]:
+                sub.label(text=ln)
+        if str(tut.get("source", "")).startswith("http") or tut.get("video"):
+            row = box.row(align=True)
+            row.operator("tutor.open_source", text="Source", icon='URL')
+            if tut.get("video"):
+                if _S.get("video_win"):
+                    row.operator("tutor.close_video", text="Close Video",
+                                 icon='X')
+                else:
+                    row.operator("tutor.play_video",
+                                 text="Stream Video" if _video_is_url(tut)
+                                 else "Play Video",
+                                 icon='PLAY')
         if version_mismatch():
             box.label(text=f"Written for Blender {tut.get('blender')} — "
                            f"you run {bpy.app.version_string.split()[0]}",
@@ -889,17 +1245,37 @@ class TUTOR_PT_panel(bpy.types.Panel):
         n = len(_steps())
         if _finished():
             box.label(text=f"Complete — {n}/{n} steps", icon='CHECKMARK')
-        else:
-            box.label(text=f"Step {_S['idx'] + 1} of {n}")
-            st = _cur_step()
-            for ln in textwrap.wrap(st.get("text", ""), width=36)[:8]:
+            for ln in textwrap.wrap(tut.get("outro", ""), width=36)[:8]:
                 box.label(text=ln)
+        else:
+            st = _cur_step()
+            box.label(text=f"Step {_S['idx'] + 1} of {n}")
+            for ln in textwrap.wrap(st.get("text", ""), width=36)[:12]:
+                box.label(text=ln)
+            hint = st.get("hint", "")
+            if hint:
+                sub = box.column()
+                sub.active = False
+                for j, ln in enumerate(textwrap.wrap(hint, width=34)[:6]):
+                    sub.label(text=ln, icon='INFO' if j == 0 else 'BLANK1')
+            if st.get("target") and not _resolve_target(st)[2]:
+                miss = st.get("missing",
+                              "Open a %s editor to continue."
+                              % st.get("target", {}).get("area", "?"))
+                for j, ln in enumerate(textwrap.wrap(miss, width=34)[:5]):
+                    box.label(text=ln, icon='ERROR' if j == 0 else 'BLANK1')
             if st.get("check"):
-                box.label(text="Auto-advances when detected", icon='REC')
+                box.label(text="Auto-advances when done", icon='REC')
+            else:
+                box.label(text="Manual step — Next when ready",
+                          icon='MOUSE_LMB')
 
         row = lay.row(align=True)
         row.operator("tutor.prev_step", text="", icon='TRIA_LEFT')
         row.operator("tutor.next_step", text="Next / Skip", icon='TRIA_RIGHT')
+        sub = lay.column()
+        sub.active = False
+        sub.label(text="Ctrl+Alt+→ next  ·  Ctrl+Alt+← back")
 
         row = lay.row(align=True)
         if _S["active"]:
@@ -908,7 +1284,14 @@ class TUTOR_PT_panel(bpy.types.Panel):
             row.operator("tutor.start", icon='PLAY')
         row.operator("tutor.restart", text="", icon='FILE_REFRESH')
 
-        lay.prop(context.scene, "tutor_dim", text="Dim other panels")
+        if _S.get("popout"):
+            lay.operator("tutor.close_popout", icon='WINDOW')
+        else:
+            lay.operator("tutor.popout", icon='WINDOW')
+
+        col = lay.column(align=True)
+        col.prop(context.scene, "tutor_dim", text="Dim other panels")
+        col.prop(context.scene, "tutor_card", text="Overlay card in viewport")
         lay.operator("tutor.load_tutorial", text="Load Another…",
                      icon='FILE_FOLDER')
         if getattr(context.scene, "tutor_debug", False):
@@ -925,7 +1308,9 @@ class TUTOR_PT_panel(bpy.types.Panel):
 # ---------------------------------------------------------------------------
 
 _classes = (TUTOR_OT_load, TUTOR_OT_start, TUTOR_OT_stop, TUTOR_OT_next,
-            TUTOR_OT_prev, TUTOR_OT_restart, TUTOR_OT_reload, TUTOR_PT_panel)
+            TUTOR_OT_prev, TUTOR_OT_restart, TUTOR_OT_reload,
+            TUTOR_OT_open_source, TUTOR_OT_play_video, TUTOR_OT_close_video,
+            TUTOR_OT_popout, TUTOR_OT_close_popout, TUTOR_PT_panel)
 _keymaps = []
 
 
@@ -956,15 +1341,28 @@ def register():
     bpy.types.Scene.tutor_dim = bpy.props.BoolProperty(
         name="Dim other panels", default=True,
         description="Darken everything except the step's target")
+    bpy.types.Scene.tutor_card = bpy.props.BoolProperty(
+        name="Overlay card in viewport", default=False,
+        description="Also show the instruction card at the top of the "
+                    "viewport (the Tutor sidebar always shows the step)")
     bpy.types.Scene.tutor_debug = bpy.props.BoolProperty(
         name="Tutor debug", default=False)
+    for h in list(bpy.app.handlers.load_post):
+        if (getattr(h, "__name__", "") == "_on_load_post"
+                and "blender_tutor" in getattr(h, "__module__", "")):
+            bpy.app.handlers.load_post.remove(h)
+    bpy.app.handlers.load_post.append(_on_load_post)
     _register_keys()
 
 
 def unregister():
     stop()
     _unregister_keys()
-    for attr in ("tutor_dim", "tutor_debug"):
+    for h in list(bpy.app.handlers.load_post):
+        if (getattr(h, "__name__", "") == "_on_load_post"
+                and "blender_tutor" in getattr(h, "__module__", "")):
+            bpy.app.handlers.load_post.remove(h)
+    for attr in ("tutor_dim", "tutor_card", "tutor_debug"):
         try:
             delattr(bpy.types.Scene, attr)
         except Exception:

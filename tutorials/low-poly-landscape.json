@@ -6,72 +6,71 @@
   "outro": "🎉 Finished! You sculpted a low-poly mountain range, painted it with three materials, framed it with a camera, lit it with a sun, and rendered it.\nBased on 'Beginners Tutorial For Low poly Design in Blender' by Fahmiza Ramina Hossain — the original was written for Blender 2.7, and every hotkey was adapted to modern Blender by the tutor.",
   "steps": [
     {
-      "text": "We're building a low-poly mountain landscape: a subdivided plane pulled into peaks, painted with ground/rock/snow materials, then lit and rendered.\nThe original article was written for Blender 2.7 — the steps here are already translated to modern Blender 5.x keys.",
-      "hint": "Press Ctrl+Alt+→ to begin."
+      "text": "We're building a low-poly mountain landscape: a subdivided plane pulled into peaks, painted with ground/rock/snow materials, then lit and rendered.\nCompiled from 'Beginners Tutorial For Low poly Design in Blender' by Fahmiza Ramina Hossain (Medium, 2017) — full credit to the author. The Source button at the top of the Tutor panel opens the original article any time.",
+      "hint": "The article was written for Blender 2.7 — every key here is already translated to modern Blender 5.x. Press Ctrl+Alt+→ to begin."
     },
     {
       "text": "Start from a clean scene: File ▸ New ▸ General. (Don't worry about saving — this demo scene isn't precious.)",
       "check": "obj('Cube') is not None and len(obj('Cube').modifiers) == 0 and len(D.objects) == 3"
     },
     {
-      "text": "Delete the default cube: click the Cube, then press X and confirm Delete.",
+      "text": "Delete the default cube: click the Cube to select it, then press X — the delete menu — and confirm Delete.",
       "target": {"area": "VIEW_3D", "region": "WINDOW"},
       "check": "obj('Cube') is None"
     },
     {
-      "text": "Add the ground plane: press Shift+A, then choose Mesh ▸ Plane.",
+      "text": "Add the ground plane: press Shift+A — the Add menu, it lists everything Blender can create — then choose Mesh ▸ Plane.",
       "target": {"area": "VIEW_3D", "region": "WINDOW"},
-      "hint": "Shift+A opens the Add menu at your cursor.",
       "check": "obj('Plane') is not None"
     },
     {
-      "text": "Press Tab to enter Edit Mode on the plane.",
+      "text": "Press Tab to enter Edit Mode. Tab toggles between Object Mode (moving whole objects around the scene) and Edit Mode (reshaping the vertices inside one object).",
       "target": {"area": "VIEW_3D", "region": "WINDOW"},
       "check": "mode() == 'EDIT_MESH'"
     },
     {
-      "text": "With all 4 vertices selected (press A if not), press S, move the mouse to scale the plane up to roughly double size, then click to confirm.",
+      "text": "With all 4 vertices selected (press A — select all — if they aren't), press S to start a scale: the selection grows and shrinks as you move the mouse. Make the plane roughly double size, then left-click to confirm.",
       "target": {"area": "VIEW_3D", "region": "WINDOW"},
-      "hint": "In 2.7 this tutorial used the same key — some things never change.",
+      "hint": "Right-click cancels any transform you started — handy escape hatch.",
       "check": "vspan('Plane', 0) > 3.2"
     },
     {
-      "text": "Subdivide the plane: right-click in the viewport and choose 'Subdivide'. Repeat 3 times total (right-click ▸ Subdivide again), so the grid gets reasonably dense.",
+      "text": "Subdivide the plane: right-click in the viewport and choose 'Subdivide'. Each pass splits every edge in half. Repeat 3 times total, so the grid gets reasonably dense.",
       "target": {"area": "VIEW_3D", "region": "WINDOW"},
-      "hint": "The old 'W ▸ Specials' menu from the article is today's right-click context menu.",
+      "hint": "The old 'W ▸ Specials' menu from the 2.7 article is today's right-click context menu.",
       "check": "vcount('Plane') >= 81"
     },
     {
-      "text": "Press Alt+A to deselect everything.",
+      "text": "Press Alt+A to deselect everything, so your next clicks start a fresh selection.",
       "target": {"area": "VIEW_3D", "region": "WINDOW"},
       "hint": "Modern Blender: A selects all, Alt+A deselects all.",
       "check": "vcount('Plane') > 4 and selcount('Plane') == 0"
     },
     {
-      "text": "Pick the future mountain ridge: left-click one vertex near the plane's edge, then Shift+left-click a second vertex near it.",
+      "text": "Pick the future mountain ridge: left-click one vertex near the plane's edge, then hold Shift and left-click a second vertex near it — Shift adds to a selection instead of replacing it.",
       "target": {"area": "VIEW_3D", "region": "WINDOW"},
-      "hint": "The article says right-click to select — that was 2.7. Modern Blender selects with LEFT click. Drag the middle mouse button to orbit if you need a better angle.",
+      "hint": "The article says right-click to select — that was 2.7. Drag the middle mouse button to orbit the view for a better angle.",
       "check": "selcount('Plane') == 2"
     },
     {
-      "text": "Press O to enable Proportional Editing, and make sure its falloff is set to 'Smooth' (the dropdown right next to the proportional editing icon in the viewport header).",
+      "text": "Press O to enable Proportional Editing: moves now also drag nearby vertices along, with strength falling off over distance — that's what turns a pointy spike into a hill. Make sure its falloff is 'Smooth' (the dropdown next to the bullseye icon in the viewport header).",
       "target": {"area": "VIEW_3D", "region": "HEADER"},
       "anchor": [0.56, 0.5],
       "check": "C.scene.tool_settings.use_proportional_edit and C.scene.tool_settings.proportional_edit_falloff == 'SMOOTH'"
     },
     {
-      "text": "Raise the ridge: press G then Z and move the mouse up a little, then click to confirm. While moving, scroll the mouse wheel to grow/shrink the circle of influence.",
+      "text": "Raise the ridge. Press G — 'grab', which moves the selection with your mouse — then tap Z, which locks that movement to the world's vertical Z axis so the hill only goes UP, not sideways. Move up a little and left-click to confirm.",
       "target": {"area": "VIEW_3D", "region": "WINDOW"},
-      "hint": "Small moves read better in low-poly. The gray circle is the proportional falloff radius.",
+      "hint": "While moving, scroll the mouse wheel: it grows/shrinks the gray proportional-falloff circle — how much surrounding land rises with your ridge.",
       "check": "vzmax('Plane') > 0.25"
     },
     {
-      "text": "Make a peak: click a single vertex on the ridge and pull it higher with G, Z.",
+      "text": "Make a peak: click a single vertex on the ridge and pull it higher — G, then Z, same as before.",
       "target": {"area": "VIEW_3D", "region": "WINDOW"},
       "check": "vzmax('Plane') > 0.7"
     },
     {
-      "text": "Sculpt the other side: repeat the same moves (select a couple of vertices, G Z, wheel to adjust falloff) to raise mountains on the opposite edge of the plane, and nudge a few vertices in the middle up slightly for a rough, cragged valley floor.\nThis is the artistic part — shape it until you like it, then continue.",
+      "text": "Sculpt the other side: repeat the same moves (select a couple of vertices, G then Z, mouse wheel to adjust falloff) to raise mountains on the opposite edge, and nudge a few middle vertices up slightly for a rough, cragged valley floor.\nThis is the artistic part — shape it until you like it.",
       "target": {"area": "VIEW_3D", "region": "WINDOW"},
       "hint": "Press Ctrl+Alt+→ when your terrain looks good."
     },
@@ -81,14 +80,19 @@
       "check": "mode() == 'OBJECT'"
     },
     {
-      "text": "Open Material properties: in the icon column of the Properties editor, click the sphere icon near the bottom.",
-      "target": {"area": "PROPERTIES", "region": "NAVIGATION_BAR"},
-      "anchor": [0.5, 0.08],
+      "text": "Open Material properties: click the sphere icon the ring is pointing at, in the Properties editor's icon column.",
+      "target": {"tab": "MATERIAL"},
       "check": "prop_tab() == 'MATERIAL'",
       "missing": "Open a Properties editor first — change one of your editors to Properties."
     },
     {
-      "text": "With the plane selected, click 'New' to create a material. Name it 'Ground', set Base Color to a warm green, and push Roughness up to 1.0 so it isn't shiny.",
+      "text": "Before painting anything, make colors VISIBLE: at the far right of the viewport header sit four shading spheres — click the third one, Material Preview (or press Z and pick it from the pie menu).\nThe default Solid mode ignores material colors, which is why freshly painted objects look unchanged there.",
+      "target": {"area": "VIEW_3D", "region": "HEADER"},
+      "anchor": [0.975, 0.5],
+      "check": "shading() in ('MATERIAL', 'RENDERED')"
+    },
+    {
+      "text": "With the plane selected, click 'New' to create a material. Name it 'Ground', set Base Color to a warm green, and push Roughness up to 1.0 so it isn't shiny. You should see the plane turn green as you pick the color.",
       "target": {"area": "PROPERTIES", "region": "WINDOW"},
       "anchor": [0.5, 0.85],
       "hint": "The article's 'Specular Intensity 0' from 2.7 translates to high Roughness (and Specular IOR Level 0) on today's Principled BSDF.",
@@ -98,40 +102,40 @@
       "text": "Add a second material slot for the rock: click the '+' at the top-right of the material slot list, then 'New'. Name it 'Mountain' and give it a brownish Base Color.",
       "target": {"area": "PROPERTIES", "region": "WINDOW"},
       "anchor": [0.93, 0.93],
+      "hint": "Nothing turns brown yet — the whole plane still uses slot 1 until we assign faces to this slot in the next step.",
       "check": "obj('Plane') is not None and len(obj('Plane').data.materials) >= 2"
     },
     {
-      "text": "Assign the rock color to the slopes:\n1. Tab into Edit Mode, press 3 for Face select.\n2. Press Alt+Z to toggle X-Ray so box-selects grab back faces too.\n3. Press B and drag a box over the mountain faces (Shift+click any stragglers).\n4. In the material list, select 'Mountain' and click 'Assign'.",
+      "text": "Assign the rock color to the slopes:\n1. Tab into Edit Mode, press 3 for Face select (1/2/3 switch vertex/edge/face modes).\n2. Press Alt+Z to toggle X-Ray, so box-selects also grab the faces facing away from you.\n3. Press B — box select — and drag over the mountain faces (Shift+click any stragglers).\n4. In the material list, select 'Mountain' and click 'Assign'. The slopes should visibly turn brown.",
       "target": {"area": "PROPERTIES", "region": "WINDOW"},
       "anchor": [0.25, 0.62],
       "hint": "The article's 'Z wireframe + Ctrl+Tab face mode' from 2.7 is today's Alt+Z X-Ray + the 1/2/3 keys.",
       "check": "matfaces('Plane', 1) > 0"
     },
     {
-      "text": "Snowy caps: add a third material named 'Snow' with a matte off-white color, select just the top faces of the peaks, and Assign it the same way.",
+      "text": "Snowy caps: add a third material named 'Snow' with a matte off-white color, select just the top faces of the peaks, and Assign it the same way. Watch the peaks whiten.",
       "target": {"area": "PROPERTIES", "region": "WINDOW"},
       "check": "obj('Plane') is not None and len(obj('Plane').data.materials) >= 3 and matfaces('Plane', 2) > 0"
     },
     {
-      "text": "Press Tab to go back to Object Mode and admire the painted terrain.",
+      "text": "Press Tab to go back to Object Mode and admire the painted terrain — still in Material Preview, so all three colors show.",
       "target": {"area": "VIEW_3D", "region": "WINDOW"},
       "check": "mode() == 'OBJECT'"
     },
     {
-      "text": "Frame the shot: your scene already has a Camera. Select it, move with G and rotate with R, then press Numpad 0 to look through it. Adjust until the composition pleases you.",
+      "text": "Frame the shot: your scene already has a Camera. Select it, move it with G and rotate it with R (click to confirm each), then press Numpad 0 to look through the lens. Adjust until the composition pleases you.",
       "target": {"area": "VIEW_3D", "region": "WINDOW"},
-      "hint": "Tip: enable 'Lock Camera to View' in the N-sidebar's View tab to frame by navigating.",
+      "hint": "Tip: enable 'Lock Camera to View' in the N-sidebar's View tab to frame the shot by just navigating.",
       "check": "view_persp() == 'CAMERA'"
     },
     {
-      "text": "Light it: press Shift+A ▸ Light ▸ Sun. Move it above the mountains and rotate it with R so the rays rake across the slopes.",
+      "text": "Light it: press Shift+A ▸ Light ▸ Sun. Move it above the mountains with G and rotate it with R so the rays rake across the slopes.",
       "target": {"area": "VIEW_3D", "region": "WINDOW"},
       "check": "any(o.type == 'LIGHT' and o.data.type == 'SUN' for o in D.objects)"
     },
     {
-      "text": "Sky color: open World properties (the red globe icon in the Properties icon column) and set the Color to a deep navy blue.",
-      "target": {"area": "PROPERTIES", "region": "NAVIGATION_BAR"},
-      "anchor": [0.5, 0.42],
+      "text": "Sky color: open World properties — the red globe icon the ring is pointing at — and set the Color to a deep navy blue.",
+      "target": {"tab": "WORLD"},
       "check": "C.scene.world is not None and (lambda c: c[2] > 0.08 and c[2] > c[0] * 1.5)(C.scene.world.node_tree.nodes['Background'].inputs['Color'].default_value)"
     },
     {

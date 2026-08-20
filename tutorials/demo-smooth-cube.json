@@ -15,9 +15,8 @@
     },
     {
       "text": "In the icon column on the left edge of the Properties editor, click the blue wrench — that opens Modifier properties.",
-      "target": {"area": "PROPERTIES", "region": "NAVIGATION_BAR"},
-      "anchor": [0.5, 0.58],
-      "hint": "The wrench is roughly two-thirds of the way down the column.",
+      "target": {"tab": "MODIFIER"},
+      "hint": "The pulsing ring is sitting right on it.",
       "check": "prop_tab() == 'MODIFIER'",
       "missing": "Open a Properties editor first — hover an editor corner, drag to split, then set the editor type to Properties."
     },
