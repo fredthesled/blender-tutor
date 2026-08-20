@@ -24,7 +24,7 @@ import textwrap
 from gpu_extras.batch import batch_for_shader
 from bpy_extras.io_utils import ImportHelper
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 
 # ---------------------------------------------------------------------------
 # State
@@ -222,6 +222,23 @@ def h_view_persp():
     return r3d.view_perspective if r3d else ''
 
 
+def h_skinmin(oname):
+    """Smallest Skin-modifier vertex radius (999.0 if no skin data)."""
+    o = bpy.data.objects.get(oname)
+    if not o or o.type != 'MESH':
+        return 999.0
+    bm = _bm_of(o)
+    if bm is not None:
+        lay = bm.verts.layers.skin.active
+        if lay is None:
+            return 999.0
+        return min((v[lay].radius[0] for v in bm.verts), default=999.0)
+    sv = o.data.skin_vertices
+    if not sv:
+        return 999.0
+    return min((d.radius[0] for d in sv[0].data), default=999.0)
+
+
 _EVAL_BUILTINS = {k: __builtins__[k] if isinstance(__builtins__, dict)
                   else getattr(__builtins__, k)
                   for k in ("any", "all", "len", "abs", "min", "max", "round",
@@ -243,6 +260,7 @@ def _eval_ns():
         "region_open": h_region_open, "vcount": h_vcount,
         "selcount": h_selcount, "vspan": h_vspan, "vzmax": h_vzmax,
         "matfaces": h_matfaces, "view_persp": h_view_persp,
+        "skinmin": h_skinmin,
     }
 
 

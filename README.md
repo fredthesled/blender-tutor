@@ -15,17 +15,18 @@ The add-on itself has **no dependencies** and works standalone.
 ```
 tutor/
 ├─ addon/blender_tutor/        # the extension (single-file add-on + manifest)
-├─ addon/blender_tutor-0.1.0.zip
+├─ addon/blender_tutor-0.1.1.zip
 ├─ tutorials/                  # compiled tutorial step files (.json)
 │  ├─ demo-smooth-cube.json        6-step engine demo
-│  └─ low-poly-landscape.json      24 steps, compiled from a 2017 Medium article
+│  ├─ low-poly-landscape.json      24 steps, compiled from a 2017 Medium article
+│  └─ low-poly-tree.json           18 steps, compiled from a YouTube video transcript
 └─ shots/                      # verification screenshots
 ```
 
 ## Install
 
 Blender 5.0+ · `Edit ▸ Preferences ▸ Get Extensions ▸ ⌄ (top-right) ▸ Install from Disk…`
-→ pick `blender_tutor-0.1.0.zip`. (Drag-and-dropping the zip onto Blender works too.)
+→ pick `blender_tutor-0.1.1.zip`. (Drag-and-dropping the zip onto Blender works too.)
 
 ## Use
 
@@ -96,6 +97,7 @@ Edit-Mode safe — mesh helpers read the bmesh while you edit):
 | `vspan(name, axis)`, `vzmax(name)` | live bounds extent / highest vertex Z |
 | `matfaces(name, slot_index)` | faces assigned to a material slot |
 | `view_persp()` | `'CAMERA'` when looking through the camera (Numpad 0) |
+| `skinmin(name)` | smallest Skin-modifier vertex radius (detects skin-thinning) |
 
 A failing/erroring check just doesn't advance (enable the `tutor_debug` scene
 property to see the error in the panel). Steps that are artistic judgment calls
@@ -141,7 +143,7 @@ steps the same way.
 Use Blender's official (validating) extension builder:
 
 ```
-blender --command extension build --source-dir addon/blender_tutor --output-filepath addon/blender_tutor-0.1.0.zip
+blender --command extension build --source-dir addon/blender_tutor --output-filepath addon/blender_tutor-0.1.1.zip
 ```
 
 ## License
